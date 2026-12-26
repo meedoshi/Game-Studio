@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Star Catch</title>
+<style>
+html,body{margin:0;height:100%;background:#10162b;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Star Catch game"></canvas>
+<script>
+const CONFIG = {lives: 3, startSpeed: 150, speedStep: 6, spawnSeconds: 0.9, radius: 30};
+const c = document.getElementById('c'), g = c.getContext('2d');
+let W, H, mode = 'start', stars = [], score = 0, lives, timer = 0, last = 0;
+
+function resize() {
+  const d = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * d; c.height = H * d;
+  g.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+function start() { mode = 'play'; stars = []; score = 0; lives = CONFIG.lives; timer = CONFIG.spawnSeconds; }
+
+c.addEventListener('pointerdown', e => {
+  if (mode !== 'play') return start();
+  const i = stars.findIndex(s => Math.hypot(s.x - e.clientX, s.y - e.clientY) < CONFIG.radius * 1.4);
+  if (i >= 0) { stars.splice(i, 1); score++; }
+});
+
+function star(x, y, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * 0.45 : r;
+    g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k);
+  }
+  g.closePath(); g.fillStyle = '#ffd35a'; g.fill();
+}
+
+function text(t, y, size) {
+  g.fillStyle = '#fff'; g.textAlign = 'center';
+  g.font = `600 ${size}px system-ui`; g.fillText(t, W / 2, y);
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  g.clearRect(0, 0, W, H);
+  if (mode === 'play') {
+    timer += dt;
+    if (timer >= CONFIG.spawnSeconds) {
+      timer = 0;
+      const r = CONFIG.radius;
+      stars.push({x: r + Math.random() * (W - 2 * r), y: -r});
+    }
+    for (const s of stars) s.y += (CONFIG.startSpeed + score * CONFIG.speedStep) * dt;
+    const before = stars.length;
+    stars = stars.filter(s => s.y < H + CONFIG.radius);
+    lives -= before - stars.length;
+    if (lives <= 0) mode = 'over';
+    stars.forEach(s => star(s.x, s.y, CONFIG.radius));
+    text(`Score ${score}   Lives ${Math.max(lives, 0)}`, 40, 20);
+  } else {
+    star(W / 2, H / 2 - 90, 46);
+    text(mode === 'start' ? 'Star Catch' : `Game over: ${score}`, H / 2, 32);
+    text(mode === 'start' ? 'Tap to start' : 'Tap to play again', H / 2 + 40, 18);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
